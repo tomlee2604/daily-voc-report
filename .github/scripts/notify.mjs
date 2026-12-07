@@ -25,9 +25,9 @@ function readConst(html, name){
 }
 const SAT = ['매우만족','만족','보통','불만족','매우불만족'];
 function summarize(html){
-  const o = {voc:0, vocMax:'', cost:{}, ops:new Set(), rt:new Set()};
+  const o = {voc:0, vocMax:'', byDate:{}, cost:{}, ops:new Set(), rt:new Set()};
   const v = readConst(html, 'csmVocFull') || {};
-  for(const k in v) for(const s of SAT) for(const r of (v[k][s] || [])){ o.voc++; if(r.date > o.vocMax) o.vocMax = r.date; }
+  for(const k in v) for(const s of SAT) for(const r of (v[k][s] || [])){ o.voc++; if(r.date > o.vocMax) o.vocMax = r.date; if(r.date) o.byDate[r.date] = (o.byDate[r.date] || 0) + 1; }
   const c = readConst(html, 'csmMonthlyCostTotalData') || {};
   for(const code in c) for(const mo in c[code]){ const t = (c[code][mo] || []).reduce((a, x) => a + (x.total || 0), 0); o.cost[mo] = (o.cost[mo] || 0) + t; }
   const ops = readConst(html, 'OPS');
@@ -43,7 +43,9 @@ function buildMessage(prevHtml, nextHtml){
   if(b.voc !== a.voc || b.vocMax !== a.vocMax){
     const diff = b.voc - a.voc;
     const cnt = diff ? ' (' + (diff > 0 ? '+' : '') + diff.toLocaleString('ko-KR') + '건, 누적 ' + b.voc.toLocaleString('ko-KR') + '건)' : '';
-    if(b.vocMax !== a.vocMax){ const from = a.vocMax ? new Date(Date.parse(a.vocMax) + 864e5).toISOString().slice(0, 10) : ''; parts.push('VOC ' + (from ? md(from) + '~' : '~') + md(b.vocMax) + ' 반영' + cnt); }
+    // 실제로 건수가 늘어난 날짜 범위로 표시 (중간에 빠진 주가 있어도 정확하게)
+    const added = Object.keys(b.byDate).filter(d => b.byDate[d] > (a.byDate[d] || 0)).sort();
+    if(added.length){ const f = added[0], t = added[added.length - 1]; parts.push('VOC ' + (f === t ? md(f) : md(f) + '~' + md(t)) + ' 반영' + cnt); }
     else parts.push('VOC 데이터 정리' + cnt);
   }
   const newCost = Object.keys(b.cost).filter(m => !(m in a.cost) && b.cost[m] > 0).sort((x, y) => x - y);
